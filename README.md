@@ -21,6 +21,19 @@ Named after the Yule-Walker equations that fit its autoregressive models.
 - Stock prices: [Yahoo Finance](https://finance.yahoo.com), through `yfinance`.
 - Policy rate, SARON and CPI: the [SNB data portal](https://data.snb.ch).
 
+## Getting started
+
+Requires [uv](https://docs.astral.sh/uv/).
+
+```bash
+uv sync                  # install dependencies
+uv run pytest            # run the tests
+uv run ruff check        # lint
+uv run ruff format       # format
+```
+
+The package lives in `src/yule/`, the tests in `tests/`.
+
 ## Authors
 
 Mohamed Bekenniche and Brewen Pelisse, for the DATA731 course at Polytech Annecy-Chambéry.

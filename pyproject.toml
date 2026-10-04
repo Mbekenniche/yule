@@ -1,0 +1,42 @@
+[project]
+name = "yule"
+version = "0.1.0"
+description = "Forecasting and regime-change detection on Swiss blue-chip stocks (SMI)."
+readme = "README.md"
+authors = [
+    { name = "Mohamed BEKENNICHE", email = "mbekenniche@gmail.com" },
+    { name = "Brewen PELISSE"}
+]
+requires-python = ">=3.14"
+dependencies = [
+    "matplotlib>=3.11.2",
+    "numpy>=2.5.3",
+    "pandas>=3.0.6",
+    "plotly>=7.1.0",
+    "scikit-learn>=1.9.1",
+    "scipy>=1.18.1",
+    "statsmodels>=0.15.0",
+    "streamlit>=1.65.0",
+    "yfinance>=1.7.0",
+]
+
+
+[build-system]
+requires = ["uv_build>=0.12.2,<0.13.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.1.1",
+    "ruff>=0.16.10",
+]
+
+[tool.ruff]
+line-length = 88
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
