@@ -1,0 +1,21 @@
+from datetime import date
+from pathlib import Path
+
+# Yahoo Finance tickers of the studied companies, with their display names.
+TICKERS = {
+    "NESN.SW": "Nestlé",
+    "UBSG.SW": "UBS",
+    "NOVN.SW": "Novartis",
+    "ZURN.SW": "Zurich Insurance",
+}
+
+# Study window, both bounds included.
+DATE_START = date(2016, 10, 1)
+DATE_END = date(2026, 9, 30)
+
+
+# Three levels up from src/yule/config.py.
+ROOT_DIR = Path(__file__).resolve().parents[2]
+
+# Anchored to the project root, so the command works from any directory.
+PATH_DATA = ROOT_DIR / "data" / "raw"
