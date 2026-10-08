@@ -28,10 +28,11 @@ Stock prices and the VIX come from [Yahoo Finance](https://finance.yahoo.com), t
 Requires [uv](https://docs.astral.sh/uv/).
 
 ```bash
-uv sync                  # install dependencies
-uv run pytest            # run the tests
-uv run ruff check        # lint
-uv run ruff format       # format
+uv sync                             # install dependencies
+uv run python -m yule.download_data # download the raw data into data/raw/
+uv run pytest                       # run the tests
+uv run ruff check                   # lint
+uv run ruff format                  # format
 ```
 
 The package lives in `src/yule/`, the tests in `tests/`.
