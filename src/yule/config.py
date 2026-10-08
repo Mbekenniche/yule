@@ -16,6 +16,8 @@ VIX = "^VIX"
 DATE_START = date(2016, 10, 1)
 DATE_END = date(2026, 9, 30)
 
+# Test period: the last 12 months of the window.
+TEST_START = date(2025, 10, 1)
 
 # Three levels up from src/yule/config.py.
 ROOT_DIR = Path(__file__).resolve().parents[2]
