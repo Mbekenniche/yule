@@ -9,6 +9,9 @@ TICKERS = {
     "ZURN.SW": "Zurich Insurance",
 }
 
+# Exogenous input of the NARX model: the Cboe Volatility Index.
+VIX = "^VIX"
+
 # Study window, both bounds included.
 DATE_START = date(2016, 10, 1)
 DATE_END = date(2026, 9, 30)
