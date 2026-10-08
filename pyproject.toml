@@ -1,7 +1,7 @@
 [project]
 name = "yule"
 version = "0.1.0"
-description = "Forecasting and regime-change detection on Swiss blue-chip stocks (SMI)."
+description = "Characterising, forecasting and detecting regime changes in the volatility of four Swiss blue-chip stocks."
 readme = "README.md"
 authors = [
     { name = "Mohamed BEKENNICHE", email = "mbekenniche@gmail.com" },

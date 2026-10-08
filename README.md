@@ -1,35 +1,38 @@
 # yule
 
-Forecasting and regime-change detection on Swiss blue-chip stocks (SMI).
+Characterising, forecasting and detecting regime changes in the volatility of four Swiss
+blue-chip stocks.
 
 Named after the Yule-Walker equations that fit its autoregressive models.
 
 ## Scope
 
-- **Data**: about 10 years of history for UBS, Nestlé, Novartis and Zurich Insurance.
-- **Forecasting**: AR(p) fitted with Yule-Walker, compared with a NARX model driven by an
-  exogenous variable (SNB policy rate, Swiss inflation).
-- **Spectral analysis**: ACF, PACF and power spectral density.
+- **Data**: daily prices of UBS, Nestlé, Novartis and Zurich Insurance from October 2016 to
+  September 2026, and the VIX.
+- **Characterisation**: ACF, PACF and power spectral density of returns and volatility.
+- **Forecasting**: next-day volatility, with an AR(p) model fitted with Yule-Walker, compared
+  with a NARX model that also takes the VIX.
 - **Change-point detection**: Kullback-Leibler divergence and local-vs-global log-likelihood
   ratio, univariate and multivariate, checked against known crises (Covid 2020, the Credit
   Suisse takeover in 2023).
-- **Dashboard**: a Streamlit app showing series with detected breaks, spectrograms, and
-  forecasts (AR vs NARX vs actual).
+- **Dashboard**: a Streamlit app showing series with detected breaks, spectral views, and
+  volatility forecasts (AR vs NARX vs actual).
 
 ## Data sources
 
-- Stock prices: [Yahoo Finance](https://finance.yahoo.com), through `yfinance`.
-- Policy rate, SARON and CPI: the [SNB data portal](https://data.snb.ch).
+Stock prices and the VIX come from [Yahoo Finance](https://finance.yahoo.com), through
+`yfinance`.
 
 ## Getting started
 
 Requires [uv](https://docs.astral.sh/uv/).
 
 ```bash
-uv sync                  # install dependencies
-uv run pytest            # run the tests
-uv run ruff check        # lint
-uv run ruff format       # format
+uv sync                             # install dependencies
+uv run python -m yule.download_data # download the raw data into data/raw/
+uv run pytest                       # run the tests
+uv run ruff check                   # lint
+uv run ruff format                  # format
 ```
 
 The package lives in `src/yule/`, the tests in `tests/`.
