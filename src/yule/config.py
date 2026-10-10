@@ -24,3 +24,6 @@ ROOT_DIR = Path(__file__).resolve().parents[2]
 
 # Anchored to the project root, so the command works from any directory.
 PATH_DATA = ROOT_DIR / "data" / "raw"
+
+# Figures drawn by python -m yule.figures.
+FIGURES_DIR = ROOT_DIR / "figures"
