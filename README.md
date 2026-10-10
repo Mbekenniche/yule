@@ -30,12 +30,14 @@ Requires [uv](https://docs.astral.sh/uv/).
 ```bash
 uv sync                             # install dependencies
 uv run python -m yule.download_data # download the raw data into data/raw/
+uv run python -m yule.figures       # draw the ACF, PACF and spectra into figures/
 uv run pytest                       # run the tests
 uv run ruff check                   # lint
 uv run ruff format                  # format
 ```
 
-The package lives in `src/yule/`, the tests in `tests/`.
+The package lives in `src/yule/`, the tests in `tests/`. What the figures show is written in
+[docs/caracterisation.md](docs/caracterisation.md).
 
 ## Authors
 
