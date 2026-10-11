@@ -31,6 +31,7 @@ Requires [uv](https://docs.astral.sh/uv/).
 uv sync                             # install dependencies
 uv run python -m yule.download_data # download the raw data into data/raw/
 uv run python -m yule.figures       # draw the ACF, PACF and spectra into figures/
+uv run python -m yule.ar_model      # fit the AR models and compare them to a naive forecast
 uv run pytest                       # run the tests
 uv run ruff check                   # lint
 uv run ruff format                  # format
