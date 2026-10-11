@@ -23,6 +23,11 @@ Named after the Yule-Walker equations that fit its autoregressive models.
 Stock prices and the VIX come from [Yahoo Finance](https://finance.yahoo.com), through
 `yfinance`.
 
+The VIX is the exogenous input of the NARX model: it measures the stress of the world markets
+every day. The SNB rate and the Swiss inflation were considered first and dropped. The SARON
+barely moves over the period (around -0.74 % from 2016 to 2021, less than 0.01 point of change
+on 77 % of days), and the inflation is monthly, too coarse for a daily model.
+
 ## Getting started
 
 Requires [uv](https://docs.astral.sh/uv/).
@@ -32,6 +37,7 @@ uv sync                             # install dependencies
 uv run python -m yule.download_data # download the raw data into data/raw/
 uv run python -m yule.figures       # draw the ACF, PACF and spectra into figures/
 uv run python -m yule.ar_model      # fit the AR models and compare them to a naive forecast
+uv run python -m yule.narx_model    # compare the naive, AR, NAR and NARX forecasts
 uv run pytest                       # run the tests
 uv run ruff check                   # lint
 uv run ruff format                  # format
