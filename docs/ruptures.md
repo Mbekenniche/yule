@@ -55,3 +55,44 @@ Ce que l'on lit :
 - **Argmax global** : il dépend de l'action et ne désigne pas toujours une crise (Nestlé et
   Novartis : fin de série, un régime calme face au reste de la période ; UBS : Covid). Les
   ruptures multiples de l'analyse locale sont plus informatives.
+
+## Vraisemblance gaussienne
+
+`uv run python -m yule.log_likelihood` recalcule ce qui suit.
+
+Un segment de n points est modélisé par une gaussienne dont la moyenne et la variance sont les
+estimateurs du maximum de vraisemblance (covariance en 1/N). Sa log-vraisemblance vaut
+L = −n/2 · (ln(2π σ²) + 1).
+
+- **Analyse globale** : L[m] = L[1, m] + L[m+1, T], avec m* = argmax. Comme pour la divergence
+  KL, la vraisemblance d'un petit bloc n'est pas bornée quand sa variance tend vers 0 : on garde
+  la même marge de 10 % de T.
+- **Analyse locale** : p points de chaque côté de m. La vraisemblance brute d'une fenêtre dépend
+  du niveau de volatilité qu'elle contient, on ne peut pas la comparer d'un m à l'autre. On
+  trace donc le **gain** apporté par une rupture en m : la vraisemblance des deux moitiés moins
+  celle de la fenêtre entière de 2p points supposée sans rupture. Ce gain est toujours positif.
+- **Seuil** : même critère que pour KL, un rapport des variances à 6 écarts-types de 1. Le gain
+  vaut alors p · ln cosh(6/√p) (environ 18 quand p est grand). Même espacement minimal (p jours)
+  et mêmes fenêtres (30, 60, 120).
+
+### Comparaison avec la divergence KL
+
+Les dates des deux détecteurs sont **identiques** pour les quatre actions et les trois
+fenêtres : 7 dates pour Nestlé, UBS 12, Novartis 4 et Zurich 12, sans aucune date trouvée par
+un seul des deux. Ce n'est pas un hasard. Avec des moyennes presque égales, KL et le gain de
+vraisemblance sont deux fonctions croissantes du seul rapport des variances des deux fenêtres ;
+leurs courbes locales ont une corrélation de rang de 0,9999 à 1. Sur des rendements, le choix
+entre les deux ne change donc rien pour l'analyse locale.
+
+| Action | argmax global, vraisemblance | argmax global, KL | Ruptures locales (identiques pour KL et vraisemblance) |
+|---|---|---|---|
+| Nestlé | 2020-02-11 | 2025-09-29 | r = 30 : 2020-02-10 ; r = 60 : 2020-01-24, 2020-05-25, 2025-01-24 ; r = 120 : 2019-12-19, 2020-08-03, 2021-11-26 |
+| UBS | 2020-02-20 | 2020-02-20 | r = 30 : 2020-02-19, 2023-03-02 ; r = 60 : 2020-02-19, 2020-06-11, 2023-03-02, 2023-06-05, 2025-06-19 ; r = 120 : 2018-02-02, 2020-02-17, 2020-08-11, 2022-01-20, 2025-06-18 |
+| Novartis | 2025-02-24 | 2025-04-03 | r = 30 : 2020-02-19 ; r = 60 : 2020-01-24 ; r = 120 : 2020-02-19, 2020-08-12 |
+| Zurich Insurance | 2020-01-23 | 2018-01-29 | r = 30 : 2019-01-23, 2020-02-19, 2020-06-11, 2025-03-03, 2025-05-16 ; r = 60 : 2018-10-05, 2020-01-14, 2020-06-05, 2025-05-08 ; r = 120 : 2020-02-11, 2020-08-13, 2025-04-22 |
+
+Les deux détecteurs ne se séparent que sur l'**analyse globale**. La vraisemblance pèse chaque
+bloc par sa taille (n · ln σ²), la divergence KL non : elle compare seulement les deux lois.
+Le résultat est que l'argmax de vraisemblance tombe sur le début de 2020 (Covid) pour Nestlé, UBS et Zurich, alors
+que celui de KL donne pour Nestlé et Novartis un bloc calme de fin de série. Comme pour KL, un
+seul argmax ne suffit pas : les ruptures locales sont plus informatives.
