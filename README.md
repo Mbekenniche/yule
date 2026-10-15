@@ -40,6 +40,7 @@ uv run python -m yule.ar_model      # fit the AR models and compare them to a na
 uv run python -m yule.narx_model    # compare the naive, AR, NAR and NARX forecasts
 uv run python -m yule.kl_divergence # detect volatility breaks with the KL divergence
 uv run python -m yule.log_likelihood # same with the Gaussian log-likelihood, compared with KL
+uv run python -m yule.multivariate # joint detection on the 4 stocks, compared with fusion
 uv run pytest                       # run the tests
 uv run ruff check                   # lint
 uv run ruff format                  # format
