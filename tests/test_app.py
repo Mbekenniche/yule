@@ -134,8 +134,8 @@ def test_breaks_view_draws_the_chart_and_the_table(monkeypatch, tmp_path):
     app = run(monkeypatch, tmp_path)
 
     assert not app.exception
-    assert len(app.get("plotly_chart")) == 1
-    assert len(app.dataframe) == 1
+    assert len(app.tabs[0].get("plotly_chart")) == 1
+    assert len(app.tabs[0].dataframe) == 1
     assert "Local analysis" in app.caption[1].value
 
 
@@ -166,3 +166,37 @@ def test_breaks_view_warns_when_the_period_is_too_short(monkeypatch, tmp_path):
 
     assert not app.exception
     assert "too short" in app.warning[0].value
+
+
+def test_spectral_view_shows_returns_and_volatility(monkeypatch, tmp_path):
+    write_fake_data(tmp_path)
+
+    app = run(monkeypatch, tmp_path)
+
+    assert not app.exception
+    spectral_tab = app.tabs[1]
+    assert len(spectral_tab.get("plotly_chart")) == 2
+    titles = [header.value for header in spectral_tab.subheader]
+    assert titles == ["Log-returns: Nestlé", "Volatility: Nestlé"]
+
+
+def test_spectral_view_controls(monkeypatch, tmp_path):
+    write_fake_data(tmp_path)
+    app = run(monkeypatch, tmp_path)
+
+    app.selectbox(key="spectral_stock").set_value("UBSG.SW").run()
+    app.slider(key="spectral_window").set_value(128).run()
+    app.slider(key="spectral_lags").set_value(20).run()
+
+    assert not app.exception
+    assert app.tabs[1].subheader[0].value == "Log-returns: UBS"
+
+
+def test_spectral_view_warns_when_the_window_is_too_long(monkeypatch, tmp_path):
+    write_fake_data(tmp_path)
+    app = run(monkeypatch, tmp_path)
+
+    app.slider(key="spectral_window").set_value(512).run()  # 300 days of data
+
+    assert not app.exception
+    assert any("too short" in w.value for w in app.tabs[1].warning)
