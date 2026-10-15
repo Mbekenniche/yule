@@ -96,3 +96,65 @@ bloc par sa taille (n · ln σ²), la divergence KL non : elle compare seulement
 Le résultat est que l'argmax de vraisemblance tombe sur le début de 2020 (Covid) pour Nestlé, UBS et Zurich, alors
 que celui de KL donne pour Nestlé et Novartis un bloc calme de fin de série. Comme pour KL, un
 seul argmax ne suffit pas : les ruptures locales sont plus informatives.
+
+## Détection multivariée sur la covariance jointe
+
+`uv run python -m yule.multivariate` recalcule ce qui suit.
+
+Les quatre rendements forment un vecteur de dimension K = 4. Sur chaque côté de m, on ajuste une
+gaussienne à K dimensions (moyenne et covariance du maximum de vraisemblance). Une rupture peut
+alors être un changement de volatilité **ou de corrélation**. Les deux détecteurs sont les mêmes
+que pour une action, avec les formules à K dimensions : divergence KL symétrique
+D = ½ [tr(Σ₂⁻¹Σ₁) + tr(Σ₁⁻¹Σ₂) + Δμᵀ(Σ₁⁻¹ + Σ₂⁻¹)Δμ − 2K], et log-vraisemblance
+L = −n/2 · (K ln 2π + ln det Σ + K). Pour K = 1, le code multivarié redonne le code univarié
+(testé).
+
+Garde-fous sur les covariances :
+
+- **r > K** exigé pour les fenêtres locales et pour les blocs de l'analyse globale (sinon la
+  matrice est singulière) ; une `ValueError` est levée sinon ;
+- matrices **symétrisées** (Σ + Σᵀ)/2 après le calcul par sommes cumulées ;
+- **régularisation** Σ + εI avec ε = 10⁻⁶. Les rendements sont **standardisés** avant (moyenne 0,
+  variance 1), donc ε est négligeable devant les variances ; il ne joue que si une fenêtre donne
+  une matrice presque singulière (deux actions qui bougent comme une seule) ;
+- **seuil** : celui de la version univariée, multiplié par le rapport des quantiles du χ² à
+  K(K+3)/2 et à 2 degrés de liberté (nombre de paramètres d'un changement de moyenne et de
+  covariance), pour garder la même probabilité de fausse alarme. Il vaut le seuil univarié pour
+  K = 1.
+
+**Fusion** : les dates trouvées action par action (divergence KL locale, mêmes fenêtres) sont
+regroupées quand elles sont à moins de 45 jours les unes des autres. Chaque groupe est résumé
+par sa date moyenne et sa dispersion (écart-type, en jours), comme dans la partie 2 du TP.
+Appliquée aux argmax globaux des quatre actions, la fusion donne le 2021-05-13 avec ±798 jours :
+les actions n'ont pas le même argmax, cette moyenne ne veut rien dire.
+
+### Covid 2020 et Credit Suisse 2023
+
+Écart en jours entre la rupture la plus proche et l'événement (Covid : février-mars 2020 ;
+Credit Suisse : 19 mars 2023). Négatif : la rupture précède l'événement. « - » : aucune rupture
+à moins de 90 jours. Fusion : écart de la date moyenne (± dispersion, nombre d'actions).
+
+| r | Événement | Joint vraisemblance | Joint KL | Fusion | Nestlé | UBS | Novartis | Zurich |
+|---|---|---|---|---|---|---|---|---|
+| 30 | Covid | 0 | 0 | 0 (±4, 4/4) | 0 | 0 | 0 | 0 |
+| 30 | Credit Suisse | −10 | −10 | −17 (±0, 1/4) | - | −17 | - | - |
+| 60 | Covid | 0 | −18 | −4 (±13, 4/4) | −8 | 0 | −8 | −18 |
+| 60 | Credit Suisse | −23 | −59 | −17 (±0, 1/4) | - | −17 | - | - |
+| 120 | Covid | 0 | 0 | 0 (±3, 3/4) | −44 | 0 | 0 | 0 |
+| 120 | Credit Suisse | +73 | +73 | - | - | - | - | - |
+
+- **Covid** : les trois approches trouvent la rupture. La détection jointe la donne en une seule
+  date pour les quatre actions (12 février 2020 pour r = 30 et 120). La fusion y arrive aussi
+  quand les quatre actions en ont une, avec une dispersion de 3 à 13 jours.
+- **Credit Suisse** : c'est là que la détection jointe se distingue. Elle trouve une rupture à
+  10 jours (r = 30) puis 23 jours (r = 60) avant la date, le 9 mars 2023 pour r = 30, alors
+  qu'une seule action (UBS) a une rupture individuelle. La fusion ne fait que reprendre celle
+  d'UBS (1 action sur 4, dispersion nulle, donc non confirmée par les autres). Le vecteur
+  conjoint voit donc quelque chose que les actions prises séparément ne voient pas : c'est ce
+  qu'on attend d'un changement de corrélations (stress bancaire qui se propage à l'ensemble du
+  marché suisse). Je n'ai pas isolé ce mécanisme, on ne peut dire que le résultat est cohérent
+  avec cette lecture. Avec r = 120, la rupture jointe est à +73 jours, trop loin pour être
+  attribuée à l'événement.
+- **KL et vraisemblance** ne sont plus équivalentes : avec plusieurs variables, elles ne sont
+  plus des fonctions croissantes d'un seul nombre. Leurs ruptures coïncident pour r = 120, 7
+  dates sur 9 pour r = 30 (la vraisemblance en ajoute deux), et diffèrent davantage pour r = 60.
