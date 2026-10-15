@@ -1,3 +1,5 @@
+from dataclasses import dataclass
+
 import numpy as np
 import pandas as pd
 from sklearn.neural_network import MLPRegressor
@@ -5,6 +7,9 @@ from sklearn.neural_network import MLPRegressor
 from yule import ar_model, config, dataset
 
 VIX_LAGS = 2
+
+# One hidden layer of 10 neurons
+HIDDEN_LAYERS = (10,)
 
 
 def make_lags(target, exog, p, q):
@@ -29,55 +34,95 @@ def network_forecast(target, exog, p, q):
     inputs = [column for column in table.columns if column != "target"]
 
     network = MLPRegressor(
-        hidden_layer_sizes=(10,), max_iter=2000, early_stopping=True, random_state=0
+        hidden_layer_sizes=HIDDEN_LAYERS,
+        max_iter=2000,
+        early_stopping=True,
+        random_state=0,
     )
     network.fit(train[inputs], train["target"])
     return pd.Series(network.predict(test[inputs]), index=test.index)
 
 
-def main():
-    returns, vol, vix = dataset.build_dataset()
+@dataclass
+class ForecastComparison:
+    # Log-volatility on the test period: the actual one and the four forecasts
+    forecasts: pd.DataFrame  # columns actual, naive, AR, NAR, NARX
+    p: int  # AR order, also the number of past days of volatility in the networks
+    vix_lags: int  # VIX values given to the NARX: the previous day's and before
+
+
+MODELS = ["naive", "AR", "NAR", "NARX"]
+
+
+def compare(vol, vix):
+    # Fit the AR, NAR and NARX models of one stock on the train period and forecast
+    # each day of the test period. vol is the Parkinson volatility of the stock, vix
+    # the VIX of the previous day, on the same dates.
     log_vol = np.log(vol)
+    train, test = dataset.split(log_vol)
+    if test.empty or len(train) < 2 * ar_model.MAX_ORDER:
+        raise ValueError(
+            f"Need train days before {config.TEST_START} and test days after it, got "
+            f"{len(train)} and {len(test)}"
+        )
 
     # The VIX goes from about 9 to 83: take its log and standardise it with the
     # train period only, so the network gets inputs of similar sizes
     log_vix = np.log(vix)
-    vix_train, vix_test = dataset.split(log_vix)
+    vix_train, _ = dataset.split(log_vix)
     vix_scaled = (log_vix - vix_train.mean()) / vix_train.std()
 
-    rmse_rows = []
-    mae_rows = []
+    # Yule-Walker assumes a zero-mean series: centre with the train mean only
+    mean = train.mean()
+    centred = log_vol - mean
+
+    p = ar_model.choose_order(train - mean, ar_model.MAX_ORDER)
+    a, sigma2 = ar_model.yule_walker(train - mean, p)
+
+    forecasts = pd.DataFrame(
+        {
+            "actual": centred[test.index],
+            "naive": centred.shift(1)[test.index],  # tomorrow = today
+            "AR": ar_model.forecast(centred, a)[test.index],
+            # NAR: the network with the past volatility only. NARX: with the VIX too.
+            "NAR": network_forecast(centred, None, p, VIX_LAGS),
+            "NARX": network_forecast(centred, vix_scaled, p, VIX_LAGS),
+        }
+    )
+    # Back to the level of the log-volatility; the errors do not change
+    return ForecastComparison(forecasts + mean, p, VIX_LAGS)
+
+
+def metrics(forecasts):
+    # RMSE and MAE of each model against the actual log-volatility
+    actual = forecasts["actual"]
+    return pd.DataFrame(
+        {
+            "RMSE": [ar_model.rmse(actual, forecasts[m]) for m in MODELS],
+            "MAE": [ar_model.mae(actual, forecasts[m]) for m in MODELS],
+        },
+        index=MODELS,
+    )
+
+
+def main():
+    returns, vol, vix = dataset.build_dataset()
+
+    tables = {}
+    orders = {}
     for ticker, name in config.TICKERS.items():
-        train, test = dataset.split(log_vol[ticker])
-        mean = train.mean()
-        centred = log_vol[ticker] - mean
-        actual = centred[test.index]
+        result = compare(vol[ticker], vix)
+        tables[name] = metrics(result.forecasts)
+        orders[name] = result.p
 
-        naive = centred.shift(1)[test.index]  # tomorrow = today
-
-        p = ar_model.choose_order(train - mean, ar_model.MAX_ORDER)
-        a, sigma2 = ar_model.yule_walker(train - mean, p)
-        ar = ar_model.forecast(centred, a)[test.index]
-
-        # NAR: the network with the past volatility only. NARX: with the VIX too.
-        nar = network_forecast(centred, None, p, VIX_LAGS)
-        narx = network_forecast(centred, vix_scaled, p, VIX_LAGS)
-
-        forecasts = [naive, ar, nar, narx]
-        rmse_rows.append(
-            f"{name:<18}{p:>3}"
-            + "".join(f"{ar_model.rmse(actual, f):>8.3f}" for f in forecasts)
-        )
-        mae_rows.append(
-            f"{name:<18}{p:>3}"
-            + "".join(f"{ar_model.mae(actual, f):>8.3f}" for f in forecasts)
-        )
-
-    for title, rows in [("RMSE", rmse_rows), ("MAE", mae_rows)]:
+    for title in ["RMSE", "MAE"]:
         print(f"{title} on the test period, in log-volatility")
         print("Stock               p   naive      AR     NAR    NARX")
-        for row in rows:
-            print(row)
+        for name, table in tables.items():
+            print(
+                f"{name:<18}{orders[name]:>3}"
+                + "".join(f"{value:>8.3f}" for value in table[title])
+            )
         print()
 
 

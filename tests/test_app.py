@@ -11,14 +11,17 @@ from yule import config, dataset
 APP = str(config.ROOT_DIR / "src" / "yule" / "app.py")
 
 
-def write_fake_data(folder, n=300):
+def write_fake_data(folder, n=300, start="2020-01-01"):
     # Synthetic prices for the four stocks and the VIX
     rng = np.random.default_rng(0)
-    dates = pd.bdate_range("2020-01-01", periods=n, name="Date")
+    dates = pd.bdate_range(start, periods=n, name="Date")
     for name in [*config.TICKERS, "VIX"]:
         close = 100 * np.exp(np.cumsum(rng.normal(0, 0.01, n)))
+        # A daily range that changes, so the volatility is not constant
+        spread = np.exp(rng.normal(np.log(0.01), 0.3, n))
         table = pd.DataFrame(
-            {"Close": close, "High": close * 1.01, "Low": close * 0.99}, index=dates
+            {"Close": close, "High": close * (1 + spread), "Low": close * (1 - spread)},
+            index=dates,
         )
         table.to_csv(folder / (name + ".csv"))
 
@@ -200,3 +203,29 @@ def test_spectral_view_warns_when_the_window_is_too_long(monkeypatch, tmp_path):
 
     assert not app.exception
     assert any("too short" in w.value for w in app.tabs[1].warning)
+
+
+def test_forecast_view_warns_without_a_test_period(monkeypatch, tmp_path):
+    write_fake_data(tmp_path)  # 2020 only, before TEST_START
+
+    app = run(monkeypatch, tmp_path)
+
+    assert not app.exception
+    assert any("tested after" in w.value for w in app.tabs[2].warning)
+
+
+def test_forecast_view_shows_chart_metrics_and_settings(monkeypatch, tmp_path):
+    # About 300 days before TEST_START and 60 after
+    write_fake_data(tmp_path, n=360, start="2024-08-01")
+
+    app = run(monkeypatch, tmp_path)
+
+    assert not app.exception
+    tab = app.tabs[2]
+    assert len(tab.get("plotly_chart")) == 1
+    table = tab.dataframe[0].value
+    assert list(table.index) == ["naive", "AR", "NAR", "NARX"]
+    assert list(table.columns) == ["RMSE", "MAE"]
+    labels = [metric.label for metric in tab.metric]
+    assert any("order p" in label for label in labels)
+    assert any("VIX lags" in label for label in labels)

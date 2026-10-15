@@ -5,13 +5,14 @@ volatility (one column per stock) and the VIX of the previous day. The views onl
 the computations are in the package.
 """
 
+import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 from plotly.colors import qualitative
 from plotly.subplots import make_subplots
 
-from yule import breaks, config, spectral
+from yule import breaks, config, narx_model, spectral
 from yule.kl_divergence import EVENTS
 
 # One colour per stock, the same in every panel, and white for the joint detector
@@ -270,5 +271,81 @@ def render_spectral(returns, vol, vix):
     )
 
 
+@st.cache_data(show_spinner="Fitting the AR, NAR and NARX models")
+def cached_forecasts(vol, vix):
+    return narx_model.compare(vol, vix)
+
+
+# Line style of each model on the forecast chart
+FORECAST_STYLES = {
+    "actual": {"color": "white", "width": 1.5},
+    "naive": {"color": "grey", "width": 1, "dash": "dot"},
+    "AR": {"color": qualitative.Plotly[0], "width": 1.5},
+    "NAR": {"color": qualitative.Plotly[2], "width": 1.5},
+    "NARX": {"color": qualitative.Plotly[1], "width": 1.5},
+}
+
+
+def forecast_figure(forecasts):
+    # The models work on the log-volatility: exp brings them back to the volatility
+    fig = go.Figure()
+    for column, style in FORECAST_STYLES.items():
+        fig.add_trace(
+            go.Scatter(
+                x=forecasts.index,
+                y=np.exp(forecasts[column]),
+                name=column,
+                line=style,
+                # The naive forecast is yesterday's value: hidden at first, click the
+                # legend to show it
+                visible="legendonly" if column == "naive" else True,
+            )
+        )
+    fig.update_layout(
+        height=450,
+        margin={"t": 30, "b": 20},
+        hovermode="x unified",
+        yaxis_title="daily volatility (Parkinson)",
+        legend={"orientation": "h", "y": 1.08, "x": 0},
+    )
+    return fig
+
+
 def render_forecast(returns, vol, vix):
-    st.info("Volatility forecasts, AR against NARX against actual: ticket #14.")
+    ticker = st.selectbox(
+        "Stock", list(vol.columns), format_func=_name, key="forecast_stock"
+    )
+    try:
+        result = cached_forecasts(vol[ticker], vix)
+    except ValueError as error:
+        st.warning(
+            "The models are fitted before "
+            f"{config.TEST_START} and tested after it: the period must cover both. "
+            f"{error}"
+        )
+        return
+
+    forecasts = result.forecasts
+    columns = st.columns(4)
+    columns[0].metric("AR order p", result.p)
+    columns[1].metric("Volatility lags (NAR, NARX)", result.p)
+    columns[2].metric("VIX lags (NARX)", result.vix_lags)
+    columns[3].metric(
+        "Hidden neurons", " + ".join(str(n) for n in narx_model.HIDDEN_LAYERS)
+    )
+
+    st.plotly_chart(forecast_figure(forecasts), width="stretch")
+
+    table = narx_model.metrics(forecasts)
+    st.dataframe(
+        table.style.format("{:.3f}").highlight_min(axis=0, color="#2e7d32"),
+        width="content",
+    )
+    st.caption(
+        f"Test period: {forecasts.index[0].date()} to {forecasts.index[-1].date()} "
+        f"({len(forecasts)} days); the models are fitted on the days before. "
+        "One-day-ahead forecasts, always from the true past values. Errors on the "
+        "log-volatility, lowest in green. p is chosen by BIC on the Yule-Walker fits. "
+        "Naive: tomorrow = today. The VIX lags are "
+        "the VIX of the previous US session and of the one before."
+    )
