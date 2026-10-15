@@ -126,3 +126,43 @@ def test_missing_files_lists_what_is_absent(monkeypatch, tmp_path):
 
     assert "VIX.csv" not in names
     assert len(names) == len(config.TICKERS)
+
+
+def test_breaks_view_draws_the_chart_and_the_table(monkeypatch, tmp_path):
+    write_fake_data(tmp_path)
+
+    app = run(monkeypatch, tmp_path)
+
+    assert not app.exception
+    assert len(app.get("plotly_chart")) == 1
+    assert len(app.dataframe) == 1
+    assert "Local analysis" in app.caption[1].value
+
+
+def test_breaks_view_controls(monkeypatch, tmp_path):
+    write_fake_data(tmp_path)
+    app = run(monkeypatch, tmp_path)
+
+    app.radio(key="breaks_analysis").set_value("global").run()
+    assert not app.exception
+    assert "Global analysis" in app.caption[1].value
+    # One break per stock with the global analysis
+    assert len(app.dataframe[0].value) == 4
+
+    app.radio(key="breaks_analysis").set_value("local").run()
+    app.slider(key="breaks_r").set_value(30).run()
+    app.toggle(key="breaks_joint").set_value(True).run()
+    assert not app.exception
+    assert set(app.dataframe[0].value["Series"]) <= {"Joint"}
+
+
+def test_breaks_view_warns_when_the_period_is_too_short(monkeypatch, tmp_path):
+    write_fake_data(tmp_path)
+    app = run(monkeypatch, tmp_path)
+
+    app.sidebar.date_input[0].set_value(
+        (datetime.date(2020, 3, 2), datetime.date(2020, 3, 31))
+    ).run()
+
+    assert not app.exception
+    assert "too short" in app.warning[0].value
