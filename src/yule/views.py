@@ -11,7 +11,7 @@ import streamlit as st
 from plotly.colors import qualitative
 from plotly.subplots import make_subplots
 
-from yule import breaks, config
+from yule import breaks, config, spectral
 from yule.kl_divergence import EVENTS
 
 # One colour per stock, the same in every panel, and white for the joint detector
@@ -164,8 +164,110 @@ def render_breaks(returns, vol, vix):
     st.dataframe(break_table(result), hide_index=True)
 
 
+@st.cache_data(show_spinner="Computing the spectra")
+def cached_spectral(series, max_lag, nperseg_spectrogram):
+    return spectral.analyse(series, max_lag, nperseg_spectrogram=nperseg_spectrogram)
+
+
+def spectral_figure(result, colour):
+    # ACF and PACF on top (with the 95 % band), PSD and spectrogram below.
+    # Lag 0 is left out: it is always 1 and would flatten the other lags.
+    fig = make_subplots(
+        rows=2,
+        cols=2,
+        vertical_spacing=0.2,
+        horizontal_spacing=0.08,
+        subplot_titles=(
+            "ACF",
+            "PACF",
+            "Power spectral density (Welch)",
+            "Spectrogram: log10 of the power, frequency on the y axis",
+        ),
+    )
+    for col, name, values in ((1, "ACF", result.acf), (2, "PACF", result.pacf)):
+        fig.add_trace(
+            go.Bar(
+                x=result.lags[1:],
+                y=values[1:],
+                name=name,
+                marker_color=colour,
+                width=0.4,
+            ),
+            row=1,
+            col=col,
+        )
+        fig.add_hrect(
+            y0=-result.band,
+            y1=result.band,
+            fillcolor="grey",
+            opacity=0.25,
+            line_width=0,
+            row=1,
+            col=col,
+        )
+        fig.update_xaxes(title_text="lag (trading days)", row=1, col=col)
+
+    fig.add_trace(
+        go.Scatter(
+            x=result.frequencies, y=result.power, name="PSD", line={"color": colour}
+        ),
+        row=2,
+        col=1,
+    )
+    fig.update_yaxes(type="log", row=2, col=1)
+    fig.update_xaxes(title_text="frequency (cycles per trading day)", row=2, col=1)
+
+    fig.add_trace(
+        go.Heatmap(
+            x=result.spectrogram_dates,
+            y=result.spectrogram_frequencies,
+            z=result.spectrogram_log_power,
+            colorscale="Viridis",
+            colorbar={"len": 0.42, "y": 0.2, "thickness": 12},
+        ),
+        row=2,
+        col=2,
+    )
+    fig.update_layout(height=650, showlegend=False, margin={"t": 40, "b": 20})
+    return fig
+
+
 def render_spectral(returns, vol, vix):
-    st.info("ACF, PACF and power spectral density: ticket #13.")
+    left, middle, right = st.columns(3)
+    ticker = left.selectbox(
+        "Stock", list(returns.columns), format_func=_name, key="spectral_stock"
+    )
+    nperseg = middle.slider(
+        "Spectrogram window (trading days)",
+        min_value=16,
+        max_value=512,
+        value=64,
+        step=16,
+        key="spectral_window",
+    )
+    max_lag = right.slider(
+        "Lags of the ACF and PACF", 10, 100, 40, step=5, key="spectral_lags"
+    )
+
+    colour = COLOURS.get(ticker)
+    for title, series in (
+        ("Log-returns", returns[ticker]),
+        ("Volatility", vol[ticker]),
+    ):
+        st.subheader(f"{title}: {_name(ticker)}")
+        try:
+            result = cached_spectral(series, max_lag, nperseg)
+        except ValueError as error:
+            st.warning(f"Period too short for this analysis: {error}")
+            return
+        st.plotly_chart(spectral_figure(result, colour), width="stretch")
+    st.caption(
+        "Grey band: 95 % confidence band, ±1.96/√N; a lag outside it is significantly "
+        "different from zero. The PSD uses Welch windows of 256 days (about a year), "
+        "fewer if the period is shorter. The spectrogram slides the chosen window over "
+        "the period: short windows "
+        "follow the dates closely, long ones resolve the frequencies better."
+    )
 
 
 def render_forecast(returns, vol, vix):
