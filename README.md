@@ -15,8 +15,9 @@ Named after the Yule-Walker equations that fit its autoregressive models.
 - **Change-point detection**: Kullback-Leibler divergence and local-vs-global log-likelihood
   ratio, univariate and multivariate, checked against known crises (Covid 2020, the Credit
   Suisse takeover in 2023).
-- **Dashboard**: a Streamlit app showing series with detected breaks, spectral views, and
-  volatility forecasts (AR vs NARX vs actual).
+- **Dashboard** (`src/yule/app.py`, views in `src/yule/views.py`): a Streamlit app showing
+  series with detected breaks, spectral views, and volatility forecasts (AR vs NARX vs
+  actual).
 
 ## Data sources
 
@@ -41,6 +42,7 @@ uv run python -m yule.narx_model    # compare the naive, AR, NAR and NARX foreca
 uv run python -m yule.kl_divergence # detect volatility breaks with the KL divergence
 uv run python -m yule.log_likelihood # same with the Gaussian log-likelihood, compared with KL
 uv run python -m yule.multivariate # joint detection on the 4 stocks, compared with fusion
+uv run streamlit run src/yule/app.py # start the dashboard (after downloading the data)
 uv run pytest                       # run the tests
 uv run ruff check                   # lint
 uv run ruff format                  # format

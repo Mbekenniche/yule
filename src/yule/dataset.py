@@ -11,6 +11,12 @@ def read_raw(name):
     return data
 
 
+def missing_files():
+    # The raw files that python -m yule.download_data should have written
+    paths = [PATH_DATA / (name + ".csv") for name in [*TICKERS, "VIX"]]
+    return [path for path in paths if not path.exists()]
+
+
 def load_prices(column):
     prices_list = []
     if column not in ["Close", "High", "Low"]:
@@ -65,3 +71,9 @@ def build_dataset():
     vix_close = vix_raw["Close"]
     vix = vix_previous_day(vix_close, returns.index)
     return returns, vol, vix
+
+
+def select(returns, vol, vix, tickers, start, end):
+    # Keep the chosen stocks and the days from start to end, both included
+    days = slice(pd.Timestamp(start), pd.Timestamp(end))
+    return returns.loc[days, tickers], vol.loc[days, tickers], vix.loc[days]
